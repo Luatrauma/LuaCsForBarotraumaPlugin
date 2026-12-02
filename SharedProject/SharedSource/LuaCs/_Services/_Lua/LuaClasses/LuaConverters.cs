@@ -18,7 +18,13 @@ namespace Barotrauma
             _luaScriptManagementService = luaScriptManagementService;
         }
 
-        private DynValue Call(object function, params object[] arguments) => _luaScriptManagementService.CallFunctionSafe(function, arguments);
+        private DynValue? Call(object function, params object[] arguments)
+        {
+            Closure? closure = function as Closure ?? (function as DynValue)?.Function;
+            if (closure != null && closure.OwnerScript != _luaScriptManagementService.InternalScript) { return null; }
+
+            return _luaScriptManagementService.CallFunctionSafe(function, arguments);
+        }
 
         public void RegisterLuaConverters()
         {
@@ -29,8 +35,10 @@ namespace Barotrauma
             RegisterAction<float>();
             RegisterAction();
 
-            RegisterFunc<Fixture, Vector2, Vector2, float, float>();
-            RegisterFunc<AIObjective, bool>();
+            RegisterCallback(f => (Func<Fixture, Vector2, Vector2, float, float>)(
+                (a1, a2, a3, a4) => (float)(Call(f, a1, a2, a3, a4)?.CastToNumber() ?? default)));
+            RegisterCallback(f => (Func<AIObjective, bool>)(
+                a1 => Call(f, a1)?.CastToBool() ?? default));
 
             Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(LuaCsAction), v => (LuaCsAction)(args =>
             {
@@ -330,94 +338,14 @@ namespace Barotrauma
             });
         }
 
-        private void RegisterAction<T>()
+        private void RegisterCallback<TDelegate>(Func<DynValue, TDelegate> converter)
         {
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(Action<T>), v =>
-            {
-                var function = v.Function;
-                return (Action<T>)(p => Call(function, p));
-            });
-
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.ClrFunction, typeof(Action<T>), v =>
-            {
-                var function = v.Function;
-                return (Action<T>)(p => Call(function, p));
-            });
+            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(TDelegate), v => converter(v));
+            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.ClrFunction, typeof(TDelegate), v => converter(v));
         }
 
-        private void RegisterAction<T1, T2>()
-        {
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(Action<T1, T2>), v =>
-            {
-                var function = v.Function;
-                return (Action<T1, T2>)((a1, a2) => Call(function, a1, a2));
-            });
-
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.ClrFunction, typeof(Action<T1, T2>), v =>
-            {
-                var function = v.Function;
-                return (Action<T1, T2>)((a1, a2) => Call(function, a1, a2));
-            });
-        }
-
-        private void RegisterAction()
-        {
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(Action), v => 
-            {
-                var function = v.Function;
-                return (Action)(() => Call(function));
-            });
-
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.ClrFunction, typeof(Action), v =>
-            {
-                var function = v.Function;
-                return (Action)(() => Call(function));
-            });
-        }
-
-        private void RegisterFunc<T1>()
-        {
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(Func<T1>), v =>
-            {
-                var function = v.Function;
-                return () => function.Call().ToObject<T1>();
-            });
-
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.ClrFunction, typeof(Func<T1>), v =>
-            {
-                var function = v.Function;
-                return () => function.Call().ToObject<T1>();
-            });
-        }
-
-        private void RegisterFunc<T1, T2>()
-        {
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(Func<T1, T2>), v =>
-            {
-                var function = v.Function;
-                return (T1 a) => function.Call(a).ToObject<T2>();
-            });
-
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.ClrFunction, typeof(Func<T1, T2>), v =>
-            {
-                var function = v.Function;
-                return (T1 a) => function.Call(a).ToObject<T2>();
-            });
-        }
-
-        private void RegisterFunc<T1, T2, T3, T4, T5>()
-        {
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(Func<T1, T2, T3, T4, T5>), v =>
-            {
-                var function = v.Function;
-                return (T1 a, T2 b, T3 c, T4 d) => function.Call(a, b, c, d).ToObject<T5>();
-            });
-
-            Script.GlobalOptions.CustomConverters.SetScriptToClrCustomConversion(DataType.Function, typeof(Func<T1, T2, T3, T4, T5>), v =>
-            {
-                var function = v.Function;
-                return (T1 a, T2 b, T3 c, T4 d) => function.Call(a, b, c, d).ToObject<T5>();
-            });
-        }
+        private void RegisterAction<T>() => RegisterCallback(f => (Action<T>)(a1 => Call(f, a1)));
+        private void RegisterAction<T1, T2>() => RegisterCallback(f => (Action<T1, T2>)((a1, a2) => Call(f, a1, a2)));
+        private void RegisterAction() => RegisterCallback(f => (Action)(() => Call(f)));
     }
 }
