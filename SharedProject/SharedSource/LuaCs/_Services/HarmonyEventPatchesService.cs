@@ -35,6 +35,29 @@ internal class HarmonyEventPatchesService : ISystem
         _loggerService = loggerService;
         Harmony = new Harmony("LuaCsForBarotrauma.Events");
         Patch();
+        RegisterVanillaHooks();
+    }
+
+    private static void RegisterVanillaHooks()
+    {
+        Plugin.HookService.RegisterHook<PluginHumanCPRSuccessDelegate>(OnHumanCPRSuccess);
+        Plugin.HookService.RegisterHook<PluginHumanCPRFailedDelegate>(OnHumanCPRFailed);
+    }
+
+    private static void DeregisterVanillaHooks()
+    {
+        Plugin.HookService.DeregisterHook<PluginHumanCPRSuccessDelegate>(OnHumanCPRSuccess);
+        Plugin.HookService.DeregisterHook<PluginHumanCPRFailedDelegate>(OnHumanCPRFailed);
+    }
+
+    private static void OnHumanCPRSuccess(HumanoidAnimController animController, Character target)
+    {
+        _eventService.PublishEvent<IEventHumanCPRSuccess>(x => x.OnCharacterCPRSuccess(animController, target));
+    }
+
+    private static void OnHumanCPRFailed(HumanoidAnimController animController, Character target)
+    {
+        _eventService.PublishEvent<IEventHumanCPRFailed>(x => x.OnCharacterCPRFailed(animController, target));
     }
 
     private void Patch()
@@ -789,6 +812,7 @@ internal class HarmonyEventPatchesService : ISystem
     {
         IsDisposed = true;
         this.Harmony?.UnpatchSelf();
+        DeregisterVanillaHooks();
     }
 
 #if SERVER

@@ -178,10 +178,12 @@ public interface IEventCharacterCreated : IEvent<IEventCharacterCreated>
     }
 }
 
-// TODO: harmony-fy
+/// <summary>
+/// Called when a human successfully performs CPR on another character.
+/// </summary>
 public interface IEventHumanCPRSuccess : IEvent<IEventHumanCPRSuccess>
 {
-    void OnCharacterCPRSuccess(HumanoidAnimController animController);
+    void OnCharacterCPRSuccess(HumanoidAnimController animController, Character target);
 
     static IEventHumanCPRSuccess IEvent<IEventHumanCPRSuccess>.GetLuaRunner(IDictionary<string, LuaCsFunc> luaFunc)
         => new LuaWrapper(luaFunc);
@@ -192,17 +194,19 @@ public interface IEventHumanCPRSuccess : IEvent<IEventHumanCPRSuccess>
         {
         }
 
-        public void OnCharacterCPRSuccess(HumanoidAnimController animController)
+        public void OnCharacterCPRSuccess(HumanoidAnimController animController, Character target)
         {
-            LuaFuncs[nameof(OnCharacterCPRSuccess)](animController);
+            LuaFuncs[nameof(OnCharacterCPRSuccess)](animController, target);
         }
     }
 }
 
-// TODO: harmony-fy
+/// <summary>
+/// Called when a human fails to perform CPR on another character.
+/// </summary>
 public interface IEventHumanCPRFailed : IEvent<IEventHumanCPRFailed>
 {
-    void OnCharacterCPRFailed(HumanoidAnimController animController);
+    void OnCharacterCPRFailed(HumanoidAnimController animController, Character target);
 
     static IEventHumanCPRFailed IEvent<IEventHumanCPRFailed>.GetLuaRunner(IDictionary<string, LuaCsFunc> luaFunc)
         => new LuaWrapper(luaFunc);
@@ -213,9 +217,9 @@ public interface IEventHumanCPRFailed : IEvent<IEventHumanCPRFailed>
         {
         }
 
-        public void OnCharacterCPRFailed(HumanoidAnimController animController)
+        public void OnCharacterCPRFailed(HumanoidAnimController animController, Character target)
         {
-            LuaFuncs[nameof(OnCharacterCPRFailed)](animController);
+            LuaFuncs[nameof(OnCharacterCPRFailed)](animController, target);
         }
     }
 }

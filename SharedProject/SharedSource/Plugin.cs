@@ -17,9 +17,11 @@ public partial class Plugin : IBarotraumaPlugin
 {
     private static IStatusEffectService? _statusEffectService;
     private static IDebugConsole? _debugConsole;
+    private static ISimpleHookService? _hookService;
 
     public static IStatusEffectService StatusEffectService => _statusEffectService ??= PluginServiceProvider.GetService<IStatusEffectService>();
     public static IDebugConsole DebugConsole => _debugConsole ??= PluginServiceProvider.GetService<IDebugConsole>();
+    public static ISimpleHookService HookService => _hookService ??= PluginServiceProvider.GetService<ISimpleHookService>();
 
     private static bool _initialized;
     private static Assembly? _ownAssembly;
