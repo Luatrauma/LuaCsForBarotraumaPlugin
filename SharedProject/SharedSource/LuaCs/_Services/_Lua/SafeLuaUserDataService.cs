@@ -111,6 +111,9 @@ public class SafeLuaUserDataService : ISafeLuaUserDataService
         if (typeName.StartsWith("FarseerPhysics", StringComparison.Ordinal))
             return true;
 
+        if (typeName.StartsWith("HomeAndHarbor.", StringComparison.Ordinal))
+            return true;
+
         if (typeName.StartsWith("Barotrauma.IO", StringComparison.Ordinal))
             return false;
 
