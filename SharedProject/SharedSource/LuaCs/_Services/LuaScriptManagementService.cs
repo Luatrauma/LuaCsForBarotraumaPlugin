@@ -563,14 +563,22 @@ class LuaScriptManagementService : ILuaScriptManagementService, ILuaDataService,
 #endif
 
 
+        var modTables = new Dictionary<ContentPackage, Table>();
+
         foreach (ILuaScriptResourceInfo resource in executionOrder.Where(l => l.IsAutorun))
         {
+            if (!modTables.TryGetValue(resource.OwnerPackage, out Table? modTable))
+            {
+                modTable = CreateModTable(resource.OwnerPackage);
+                modTables[resource.OwnerPackage] = modTable;
+            }
+
             foreach (ContentPath filePath in resource.FilePaths)
             {
                 try
                 {
                     _loggerService.LogMessage($"[Lua] - Run {filePath.Value}");
-                    _script.Call(_script.LoadFile(filePath.FullPath), resource.OwnerPackage.Dir);
+                    _script.Call(_script.LoadFile(filePath.FullPath), resource.OwnerPackage.Dir, modTable);
                 }
                 catch(Exception e)
                 {
@@ -582,6 +590,30 @@ class LuaScriptManagementService : ILuaScriptManagementService, ILuaDataService,
         _eventService.Call("loaded");
 
         return result;
+    }
+
+    private Table CreateModTable(ContentPackage package)
+    {
+        var table = new Table(_script);
+        table["Package"] = package;
+        table["Name"] = package.Name;
+        table["Path"] = package.Dir;
+        table["WorkshopId"] = package.UgcId.TryUnwrap(out ContentPackageId? id) && id is SteamWorkshopId steamId
+            ? steamId.Value.ToString()
+            : null;
+
+        table["HasDependency"] = (Func<string, bool>)(dependencyIdentifier =>
+        {
+            if (string.IsNullOrWhiteSpace(dependencyIdentifier)) 
+            { 
+                return false; 
+            }
+
+            Identifier ident = dependencyIdentifier.Trim().ToIdentifier();
+            return package.DependenciesPresent.Any(d => d.DependencyIdentifier == ident);
+        });
+
+        return table;
     }
 
     public DynValue? CallFunctionSafe(object luaFunction, params object[] args)
