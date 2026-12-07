@@ -6,7 +6,6 @@
       <Values>
         <Value Value="Disabled"/>
         <Value Value="Prompt"/>
-        <Value Value="Enabled"/>
       </Values>
     </Setting>
     <Setting Name="UseCaching" Type="bool" Value="true" AllowChangesWhileExecuting="false"/>

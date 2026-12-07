@@ -24,13 +24,7 @@ namespace Barotrauma
                 .Where(p => p.Name != PackageName)
                 .ToImmutableArray();
 
-            if (_csRunPolicy?.Value is "Enabled")
-            {
-                IsCsEnabledForSession = true;
-                onSelection(true);
-                return;
-            }
-            else if (_csRunPolicy?.Value is "Disabled")
+            if (_csRunPolicy?.Value is "Disabled")
             {
                 IsCsEnabledForSession = false;
                 onSelection(false);

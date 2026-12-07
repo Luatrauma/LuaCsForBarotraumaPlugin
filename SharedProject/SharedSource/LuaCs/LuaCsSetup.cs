@@ -119,10 +119,10 @@ namespace Barotrauma
         public bool IsCsEnabled
         {
 #if CLIENT
-            get => _csRunPolicy?.Value == "Enabled" || IsCsEnabledForSession;
+            get => IsCsEnabledForSession;
 #elif SERVER
             // cs settings cannot be changed on the server after launch
-            get => _csRunPolicy?.Value is "Enabled" or "Prompt";
+            get => _csRunPolicy?.Value is "Prompt";
 #endif
         }
 
