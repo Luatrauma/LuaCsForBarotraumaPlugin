@@ -24,7 +24,9 @@ public sealed class SettingControl : SettingBase, ISettingControl
     public SettingControl(IConfigInfo configInfo,  Func<OneOf<string, XElement, object>, bool> valueChangePredicate) : base(configInfo)
     {
         _valueChangePredicate = valueChangePredicate;
-        TrySetSerializedValue(configInfo.Element);
+        if (TrySetSerializedValue(configInfo.Element)) {
+            DefaultValue = Value;
+        }
     }
 
     protected override void OnDispose()
@@ -35,7 +37,7 @@ public sealed class SettingControl : SettingBase, ISettingControl
     private Func<OneOf<string, XElement, object>, bool> _valueChangePredicate;
     public override Type GetValueType() => typeof(KeyOrMouse);
     public override string GetStringValue() => Value.ToString();
-    public override string GetDefaultStringValue() => new KeyOrMouse(Keys.NumLock).ToString();
+    public override string GetDefaultStringValue() => DefaultValue?.ToString()  ?? new KeyOrMouse(Keys.NumLock).ToString();
 
     public override bool TrySetSerializedValue(OneOf<string, XElement> value)
     {
@@ -90,7 +92,8 @@ public sealed class SettingControl : SettingBase, ISettingControl
     public override event Action<ISettingBase> OnValueChanged;
     public override OneOf<string, XElement> GetSerializableValue() => Value.ToString();
     public KeyOrMouse Value { get; private set; } = new KeyOrMouse(Keys.NumLock);
-    
+    public KeyOrMouse DefaultValue { get; private set; } = new KeyOrMouse(Keys.NumLock);
+
     public bool TrySetValue(KeyOrMouse value)
     {
         Value = value;
