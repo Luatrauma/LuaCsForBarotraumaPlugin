@@ -27,5 +27,6 @@ public interface IPackageManagementService : IReusableService
     public bool IsAnyPackageLoaded();
     public bool IsAnyPackageRunning();
     public bool PackageContainsAnyRunnableResource(ContentPackage package);
+    public Result<string> ComputePackageHash(ContentPackage package);
     public Result<IModConfigInfo> GetModConfigForPackage(ContentPackage package);
 }

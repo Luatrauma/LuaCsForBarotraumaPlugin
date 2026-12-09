@@ -10,6 +10,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Xml.Linq;
 using static System.Collections.Specialized.BitVector32;
 
 // ReSharper disable ObjectCreationAsStatement
@@ -17,7 +18,9 @@ using static System.Collections.Specialized.BitVector32;
 namespace Barotrauma
 {
     partial class LuaCsSetup
-    {        
+    {
+        private static readonly string ApprovedCsModsFilePath = Path.GetFullPath("Data/ApprovedCsMods.xml");
+
         public void PromptCSharpMods(Action<bool> onSelection, bool joiningServer)
         {
             ImmutableArray<ContentPackage> contentPackages = PackageManagementService.GetLoadedUnrestrictedPackages()
@@ -33,6 +36,15 @@ namespace Barotrauma
 
             if (contentPackages.None())
             {
+                onSelection(true);
+                return;
+            }
+
+            Dictionary<ContentPackage, string> packageHashes = contentPackages.ToDictionary(p => p, ComputePackageHash);
+            HashSet<string> approvedHashes = LoadApprovedCsHashes();
+            if (packageHashes.Values.All(h => h != null && approvedHashes.Contains(h)))
+            {
+                IsCsEnabledForSession = true;
                 onSelection(true);
                 return;
             }
@@ -78,8 +90,8 @@ namespace Barotrauma
 
             string bodyText =
                 joiningServer ?
-                "You are joining a server that includes mods with C# code. These mods are not sandboxed and may access your computer without restrictions. If you trust these mods, select 'Enable C# for this session'. Otherwise, select 'Cancel' to run only Lua mods."
-                : "You have enabled mods that include C# code. These mods are not sandboxed and may access your computer without restrictions. If you trust these mods, select 'Enable C# for this session'. Otherwise, select 'Cancel' to run only Lua mods.";
+                "You are joining a server that includes mods with C# code. These mods are not sandboxed and may access your computer without restrictions. If you trust these mods, select 'Enable C#'. Otherwise, select 'Cancel' to run only Lua mods. You won't be asked again unless these mods change."
+                : "You have enabled mods that include C# code. These mods are not sandboxed and may access your computer without restrictions. If you trust these mods, select 'Enable C#'. Otherwise, select 'Cancel' to run only Lua mods. You won't be asked again unless these mods change.";
 
             new GUITextBlock(new RectTransform(new Vector2(1.0f, 0f), msgBoxLayout.RectTransform), bodyText, wrap: true)
             {
@@ -94,6 +106,7 @@ namespace Barotrauma
                 OnClicked = (btn, userdata) =>
                 {
                     IsCsEnabledForSession = true;
+                    SaveApprovedCsHashes(packageHashes);
                     onSelection(true);
                     messageBox.Close();
                     return true;
@@ -110,6 +123,65 @@ namespace Barotrauma
                     return true;
                 }
             };
+        }
+
+
+        private string ComputePackageHash(ContentPackage package)
+        {
+            var result = PackageManagementService.ComputePackageHash(package);
+            if (result.IsFailed)
+            {
+                Logger.LogResults(result.ToResult());
+                return null;
+            }
+            return result.Value;
+        }
+
+        private HashSet<string> LoadApprovedCsHashes()
+        {
+            var result = new HashSet<string>();
+            var storage = _servicesProvider.GetService<IStorageService>();
+            if (storage?.TryLoadXml(ApprovedCsModsFilePath) is not { IsSuccess: true } doc || doc.Value.Root is not { } root)
+            {
+                return result;
+            }
+
+            foreach (var element in root.Elements("Package"))
+            {
+                string hash = element.GetAttributeString("hash", null);
+                if (!string.IsNullOrEmpty(hash))
+                {
+                    result.Add(hash);
+                }
+            }
+            return result;
+        }
+
+        private void SaveApprovedCsHashes(Dictionary<ContentPackage, string> packageHashes)
+        {
+            var storage = _servicesProvider.GetService<IStorageService>();
+            if (storage is null) { return; }
+
+            XElement root =
+                storage.TryLoadXml(ApprovedCsModsFilePath) is { IsSuccess: true } doc && doc.Value.Root is { } existing
+                    ? existing
+                    : new XElement("ApprovedCsMods");
+
+            foreach (var (package, hash) in packageHashes)
+            {
+                if (hash is null) { continue; }
+
+                root.Elements("Package")
+                    .Where(e => string.Equals(e.GetAttributeString("name", null), package.Name))
+                    .ToList()
+                    .ForEach(e => e.Remove());
+
+                root.Add(new XElement("Package",
+                    new XAttribute("name", package.Name),
+                    new XAttribute("hash", hash)));
+            }
+
+            Logger.LogResults(storage.TrySaveXml(ApprovedCsModsFilePath, new XDocument(root)));
         }
 
         private void SetupServicesProviderClient(IServicesProvider serviceProvider)

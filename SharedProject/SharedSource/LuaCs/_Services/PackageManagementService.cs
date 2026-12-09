@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Xml;
 using Barotrauma.Extensions;
@@ -524,6 +525,40 @@ public sealed class PackageManagementService : IPackageManagementService
         return [.._loadedPackages.Values
                 .Where(cfg => !cfg.Assemblies.IsDefaultOrEmpty)
                 .Select(cfg => cfg.Package)];
+    }
+
+    public Result<string> ComputePackageHash(ContentPackage package)
+    {
+        try
+        {
+            string root = Path.GetFullPath(package.Dir);
+            var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Select(f => (Full: f, Relative: Path.GetRelativePath(root, f).Replace('\\', '/')))
+                .OrderBy(f => f.Relative, StringComparer.Ordinal);
+
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[81920];
+            foreach (var (full, relative) in files)
+            {
+                byte[] pathBytes = System.Text.Encoding.UTF8.GetBytes(relative);
+                hash.AppendData(BitConverter.GetBytes(pathBytes.Length));
+                hash.AppendData(pathBytes);
+
+                using var stream = File.OpenRead(full);
+                hash.AppendData(BitConverter.GetBytes(stream.Length));
+                int read;
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    hash.AppendData(buffer, 0, read);
+                }
+            }
+
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }
+        catch (Exception e)
+        {
+            return FluentResults.Result.Fail(new ExceptionalError($"Failed to compute hash for package '{package.Name}'.", e));
+        }
     }
 
     public bool PackageContainsAnyRunnableResource(ContentPackage package)
