@@ -7,14 +7,47 @@ using System.Collections.Generic;
 
 namespace Barotrauma.LuaCs;
 
-partial class NetworkingService : INetworkingService, IEventServerConnected, IEventServerRawNetMessageReceived
+partial class NetworkingService : INetworkingService, IEventServerConnected, IEventServerRawNetMessageReceived, IEventUpdate
 {
     private ConcurrentDictionary<ushort, ConcurrentQueue<IReadMessage>> receiveQueue = new();
+
+    private readonly ConcurrentQueue<(IWriteMessage Message, DeliveryMethod DeliveryMethod)> pendingSends = new();
+    private GameClient pendingSendsOwner;
+
+    private static bool IsConnectedToServer => GameMain.Client is { connected: true, ClientPeer: not null };
 
     public void OnServerConnected()
     {
         ActivateNetVars();
         SendSyncMessage();
+    }
+
+    public void OnUpdate(double fixedDeltaTime)
+    {
+        if (!pendingSends.IsEmpty && IsConnectedToServer)
+        {
+            FlushPendingSends();
+        }
+    }
+
+    private void FlushPendingSends()
+    {
+        if (pendingSendsOwner != GameMain.Client)
+        {
+            pendingSends.Clear();
+            pendingSendsOwner = GameMain.Client;
+        }
+
+        while (pendingSends.TryDequeue(out var pending))
+        {
+            GameMain.Client.ClientPeer.Send(pending.Message, pending.DeliveryMethod);
+        }
+    }
+
+    internal void ClearPendingSends()
+    {
+        pendingSends.Clear();
+        pendingSendsOwner = null;
     }
 
     private void ActivateNetVars()
@@ -66,7 +99,7 @@ partial class NetworkingService : INetworkingService, IEventServerConnected, IEv
         WriteOnlyMessage message = new WriteOnlyMessage();
         message.WriteByte((byte)ClientHeader);
         message.WriteByte((byte)ClientToServer.RequestSync);
-        GameMain.Client.ClientPeer.Send(message, DeliveryMethod.Reliable);
+        SendToServer(message, DeliveryMethod.Reliable);
     }
 
     public IWriteMessage Start(NetId netId)
@@ -91,6 +124,25 @@ partial class NetworkingService : INetworkingService, IEventServerConnected, IEv
 
     public void SendToServer(IWriteMessage netMessage, DeliveryMethod deliveryMethod = DeliveryMethod.Reliable)
     {
+        if (GameMain.Client?.ClientPeer == null) { return; }
+
+        if (!IsConnectedToServer)
+        {
+            if (pendingSendsOwner != GameMain.Client)
+            {
+                pendingSends.Clear();
+                pendingSendsOwner = GameMain.Client;
+            }
+
+            pendingSends.Enqueue((netMessage, deliveryMethod));
+            return;
+        }
+
+        if (!pendingSends.IsEmpty)
+        {
+            FlushPendingSends();
+        }
+
         GameMain.Client.ClientPeer.Send(netMessage, deliveryMethod);
     }
 

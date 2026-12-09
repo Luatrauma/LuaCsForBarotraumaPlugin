@@ -193,6 +193,7 @@ internal partial class NetworkingService : INetworkingService, IEventSettingInst
 #if CLIENT
         _eventService.Subscribe<IEventServerConnected>(this);
         _eventService.Subscribe<IEventServerRawNetMessageReceived>(this);
+        _eventService.Subscribe<IEventUpdate>(this);
 #elif SERVER
         _eventService.Subscribe<IEventClientRawNetMessageReceived>(this);
 #endif
@@ -290,6 +291,9 @@ internal partial class NetworkingService : INetworkingService, IEventSettingInst
         packetToId = new ConcurrentDictionary<ushort, NetId>();
         idToPacket = new ConcurrentDictionary<NetId, ushort>();
         netVars = new ConcurrentDictionary<INetworkSyncVar, NetId>();
+#if CLIENT
+        ClearPendingSends();
+#endif
 
         SubscribeToEvents();
         return FluentResults.Result.Ok();
