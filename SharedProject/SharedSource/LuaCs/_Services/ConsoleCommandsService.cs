@@ -47,7 +47,36 @@ internal class ConsoleCommandsService : IConsoleCommandsService
         var cmd = new DebugConsole.Command(name, help, onExecute, getValidArgs, isCheat);
         _registeredCommands.Add(cmd);
         DebugConsole.Commands.Add(cmd);
+
+#if SERVER
+        RemapClientCommandPermissions(cmd);
+#endif
     }
+
+#if SERVER
+    private static void RemapClientCommandPermissions(DebugConsole.Command newCommand)
+    {
+        if (GameMain.Server?.ConnectedClients is not { } clients)
+        {
+            return;
+        }
+
+        foreach (var client in clients)
+        {
+            var staleCommands = client.PermittedConsoleCommands
+                .Where(c => !ReferenceEquals(c, newCommand) && !DebugConsole.Commands.Contains(c) && c.Names.Intersect(newCommand.Names).Any())
+                .ToList();
+
+            if (staleCommands.Count == 0)
+            {
+                continue;
+            }
+
+            client.PermittedConsoleCommands.ExceptWith(staleCommands);
+            client.PermittedConsoleCommands.Add(newCommand);
+        }
+    }
+#endif
 
     public void AssignOnExecute(string names, Action<string[]> onExecute)
     {
