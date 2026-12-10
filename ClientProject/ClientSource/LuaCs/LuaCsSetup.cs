@@ -22,6 +22,8 @@ namespace Barotrauma
     {
         private static readonly string ApprovedCsModsFilePath = Path.GetFullPath("Data/ApprovedCsMods.xml");
 
+        internal bool CsPromptAnsweredBeforeLobby { get; set; }
+
         public void PromptCSharpMods(Action<bool> onSelection, bool joiningServer)
         {
             ImmutableArray<ContentPackage> contentPackages = PackageManagementService.GetLoadedUnrestrictedPackages()
@@ -331,7 +333,12 @@ namespace Barotrauma
                     case SubEditorScreen:
                     case TestScreen: // notes: TestScreen is a Linux edge case editor screen and is deprecated.
 
-                        if (screen is NetLobbyScreen && CurrentRunState != RunState.Running && GameMain.Client?.ClientPeer is not P2POwnerPeer)
+                        if (screen is NetLobbyScreen && CsPromptAnsweredBeforeLobby)
+                        {
+                            CsPromptAnsweredBeforeLobby = false;
+                            SetRunState(RunState.Running);
+                        }
+                        else if (screen is NetLobbyScreen && CurrentRunState != RunState.Running && GameMain.Client?.ClientPeer is not P2POwnerPeer)
                         {
                             PromptCSharpMods(selection =>
                             {

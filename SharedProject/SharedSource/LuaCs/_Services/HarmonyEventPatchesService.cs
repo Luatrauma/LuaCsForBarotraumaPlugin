@@ -150,6 +150,34 @@ internal class HarmonyEventPatchesService : ISystem
         LuaCsSetup.Instance.PromptCSharpMods(selection => { }, joiningServer: false);
     }
 
+    private static bool _selectingLobbyAfterCsPrompt;
+
+    [HarmonyPatch(typeof(ModDownloadScreen), "RefreshAndSelectLobby"), HarmonyPrefix]
+    public static bool ModDownloadScreen_RefreshAndSelectLobby_Pre(ModDownloadScreen __instance)
+    {
+        if (_selectingLobbyAfterCsPrompt) { return true; }
+
+        LuaCsSetup.Instance.PromptCSharpMods(selection =>
+        {
+            if (GameMain.Client is null || Screen.Selected != __instance) { return; }
+
+            LuaCsSetup.Instance.CsPromptAnsweredBeforeLobby = true;
+
+            _selectingLobbyAfterCsPrompt = true;
+
+            try
+            {
+                __instance.RefreshAndSelectLobby();
+            }
+            finally
+            {
+                _selectingLobbyAfterCsPrompt = false;
+            }
+        }, joiningServer: true);
+
+        return false;
+    }
+
 #endif
 
     [HarmonyPatch(typeof(ContentPackageManager.PackageSource), nameof(ContentPackageManager.PackageSource.Refresh)), HarmonyPostfix]
