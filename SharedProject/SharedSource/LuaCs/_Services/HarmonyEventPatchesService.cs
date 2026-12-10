@@ -342,6 +342,55 @@ internal class HarmonyEventPatchesService : ISystem
         }
     }
 
+    [HarmonyPatch(typeof(GameServer), nameof(GameServer.SendChatMessage)), HarmonyTranspiler]
+    public static IEnumerable<CodeInstruction> GameServer_SendChatMessage_Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator, MethodBase original)
+    {
+        var locals = original.GetMethodBody()!.LocalVariables;
+        var senderRadio = locals.FirstOrDefault(l => l.LocalType == typeof(WifiComponent));
+
+        var matcher = new CodeMatcher(instructions, generator).MatchStartForward(
+            new CodeMatch(OpCodes.Ldarg_0),
+            new CodeMatch(ci => ci.operand is MethodInfo { Name: "get_ConnectedClients" }));
+
+        if (matcher.IsInvalid || senderRadio == null || locals[0].LocalType != typeof(string))
+        {
+            _loggerService.LogError("Failed to create transpiler patch for modifyChatMessage");
+            return instructions;
+        }
+
+        var labels = matcher.Instruction.ExtractLabels();
+        matcher.CreateLabel(out var continueLabel)
+            .Insert(
+                CodeInstruction.LoadArgument(1), // message
+                CodeInstruction.LoadArgument(2), // type
+                CodeInstruction.LoadArgument(3), // senderClient
+                CodeInstruction.LoadArgument(4), // senderCharacter
+                CodeInstruction.LoadArgument(5), // changeType
+                CodeInstruction.LoadLocal(0), // senderName
+                CodeInstruction.LoadLocal(senderRadio.LocalIndex),
+                CodeInstruction.Call(typeof(HarmonyEventPatchesService), nameof(GameServer_ModifyChatMessage)),
+                new CodeInstruction(OpCodes.Brfalse, continueLabel),
+                new CodeInstruction(OpCodes.Ret))
+            .AddLabels(labels);
+
+        return matcher.InstructionEnumeration();
+    }
+
+    public static bool GameServer_ModifyChatMessage(string message, ChatMessageType? type, Client senderClient, Character senderCharacter, PlayerConnectionChangeType changeType, string senderName, WifiComponent senderRadio)
+    {
+        var chatMessage = ChatMessage.Create(senderName, message, type ?? ChatMessageType.Default, senderCharacter, senderClient, changeType);
+
+        bool shouldSkip = false;
+        _eventService.PublishEvent<IEventModifyChatMessage>(x =>
+        {
+            if (x.OnModifyMessagePredicate(chatMessage, senderRadio) is true)
+            {
+                shouldSkip = true;
+            }
+        });
+        return shouldSkip;
+    }
+
     private static bool _isInsideServerLog;
 
     [HarmonyPatch(typeof(GameServer), nameof(GameServer.Log)), HarmonyPrefix]
