@@ -122,13 +122,13 @@ namespace Barotrauma
             get => IsCsEnabledForSession;
 #elif SERVER
             // cs settings cannot be changed on the server after launch
-            get => _csRunPolicy?.Value is "Prompt";
+            get => _csRunPolicy?.Value is "Enabled";
 #endif
         }
 
         private ISettingList<string> _csRunPolicy;
 
-        public string CsRunPolicyValue => _csRunPolicy?.Value ?? "Prompt";
+        public string CsRunPolicyValue => _csRunPolicy?.Value ?? "Enabled";
 
         /// <summary>
         /// Whether usernames are anonymized or show in logs. 

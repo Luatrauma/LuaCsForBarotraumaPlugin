@@ -54,10 +54,10 @@ internal class MainMenuPatch : ISystem, IEventScreenSelected
         {
             string mode = LuaCsSetup.Instance.CsRunPolicyValue;
 
-            if (mode is "Prompt")
+            if (mode is "Enabled")
             {
                 string sessionState = LuaCsSetup.Instance.IsCsEnabledForSession ? "yes" : "no";
-                mode = $"enabled (prompt mode, allowed for this session: {sessionState})";
+                mode = $"enabled (allowed for this session: {sessionState})";
             }
             else
             {

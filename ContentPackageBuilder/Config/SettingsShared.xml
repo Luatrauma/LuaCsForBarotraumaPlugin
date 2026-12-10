@@ -2,10 +2,10 @@
 <Configuration>
   <Settings>
     <Setting Name="HideUserNamesInLogs" Type="bool" Value="true"/>
-    <Setting Name="CsRunPolicy" Type="listString" Value="Prompt" AllowChangesWhileExecuting="false">
+    <Setting Name="CsRunPolicy" Type="listString" Value="Enabled" AllowChangesWhileExecuting="false">
       <Values>
         <Value Value="Disabled"/>
-        <Value Value="Prompt"/>
+        <Value Value="Enabled"/>
       </Values>
     </Setting>
     <Setting Name="UseCaching" Type="bool" Value="true" AllowChangesWhileExecuting="false"/>
