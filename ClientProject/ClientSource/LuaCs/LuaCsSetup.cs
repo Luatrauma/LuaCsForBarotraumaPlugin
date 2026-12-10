@@ -3,6 +3,7 @@ using Barotrauma.Extensions;
 using Barotrauma.LuaCs;
 using Barotrauma.LuaCs.Data;
 using Barotrauma.Networking;
+using Barotrauma.Steam;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
@@ -41,8 +42,11 @@ namespace Barotrauma
             }
 
             Dictionary<ContentPackage, string> packageHashes = contentPackages.ToDictionary(p => p, ComputePackageHash);
-            HashSet<string> approvedHashes = LoadApprovedCsHashes();
-            if (packageHashes.Values.All(h => h != null && approvedHashes.Contains(h)))
+            Dictionary<string, string> approvedHashes = LoadApprovedCsHashes();
+
+            bool IsApproved(ContentPackage package) => packageHashes[package] is { } hash && approvedHashes.TryGetValue(package.Name, out string? approvedHash) && approvedHash == hash;
+
+            if (contentPackages.All(IsApproved))
             {
                 IsCsEnabledForSession = true;
                 onSelection(true);
@@ -51,8 +55,8 @@ namespace Barotrauma
 
             GUIMessageBox messageBox = new GUIMessageBox(
                 TextManager.Get("warning"),
-                relativeSize: new Vector2(0.3f, 0.55f),
-                minSize: new Point(400, 500),
+                relativeSize: new Vector2(0.33f, 0.6f),
+                minSize: new Point(500, 550),
                 text: string.Empty,
                 buttons: []);
 
@@ -62,45 +66,37 @@ namespace Barotrauma
                 Stretch = true
             };
 
-            new GUITextBlock(new RectTransform(new Vector2(1.0f, 0.0f), msgBoxLayout.RectTransform), "The following mods contain CSharp code",
-                font: GUIStyle.SubHeadingFont, wrap: true, textAlignment: Alignment.Center);
+            string headerText = joiningServer
+                ? "The server you are joining uses mods that contain C# code:"
+                : "The following mods contain C# code:";
+            new GUITextBlock(new RectTransform(new Vector2(1.0f, 0.0f), msgBoxLayout.RectTransform), headerText,
+                font: GUIStyle.SubHeadingFont, wrap: true, textAlignment: Alignment.Center)
+            {
+                TextColor = GUIStyle.Red
+            };
 
             GUIListBox packageListBox = new GUIListBox(new RectTransform(new Vector2(1.0f, 0.4f), msgBoxLayout.RectTransform))
             {
                 CurrentSelectMode = GUIListBox.SelectMode.None
             };
 
-            foreach (ContentPackage package in contentPackages)
+            foreach (ContentPackage package in contentPackages.OrderBy(IsApproved))
             {
-                GUIFrame packageFrame = new GUIFrame(new RectTransform(new Vector2(1.0f, 0.15f), packageListBox.Content.RectTransform), style: "ListBoxElement");
-                GUILayoutGroup packageLayout = new GUILayoutGroup(new RectTransform(Vector2.One, packageFrame.RectTransform), true, Anchor.CenterLeft);
-                new GUITextBlock(new RectTransform(new Vector2(0.7f, 1f), packageLayout.RectTransform), package.Name);
-                new GUIButton(new RectTransform(new Vector2(0.3f, 1f), packageLayout.RectTransform, Anchor.CenterRight), "Open Folder", style: "GUIButtonSmall")
-                {
-                    OnClicked = (GUIButton button, object obj) =>
-                    {
-                        string directory = package.Dir;
-                        if (string.IsNullOrEmpty(directory)) { return false; }
-
-                        ToolBox.OpenFileWithShell(directory);
-                        return true;
-                    }
-                };
+                CreatePackageEntry(package);
             }
 
-            string bodyText =
-                joiningServer ?
-                "You are joining a server that includes mods with C# code. These mods are not sandboxed and may access your computer without restrictions. If you trust these mods, select 'Enable C#'. Otherwise, select 'Cancel' to run only Lua mods. You won't be asked again unless these mods change."
-                : "You have enabled mods that include C# code. These mods are not sandboxed and may access your computer without restrictions. If you trust these mods, select 'Enable C#'. Otherwise, select 'Cancel' to run only Lua mods. You won't be asked again unless these mods change.";
+            new GUITextBlock(new RectTransform(new Vector2(1.0f, 0f), msgBoxLayout.RectTransform), TextManager.Get("codemodwarning.body"), wrap: true);
 
-            new GUITextBlock(new RectTransform(new Vector2(1.0f, 0f), msgBoxLayout.RectTransform), bodyText, wrap: true)
+            for (int i = 1; i <= 3; i++)
             {
-                Wrap = true
-            };
+                new GUITextBlock(new RectTransform(new Vector2(1.0f, 0.0f), msgBoxLayout.RectTransform), TextManager.Get($"codemodwarning.risks.{i}"));
+            }
+
+            new GUITextBlock(new RectTransform(new Vector2(1.0f, 0.0f), msgBoxLayout.RectTransform), TextManager.Get("codemodwarning.footer"), wrap: true);
 
             GUILayoutGroup buttonLayout = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.25f), messageBox.Content.RectTransform, Anchor.BottomCenter), isHorizontal: false, childAnchor: Anchor.TopCenter);
 
-            new GUIButton(new RectTransform(new Vector2(0.8f, 0.0f), buttonLayout.RectTransform), "Enable C# for this session")
+            new GUIButton(new RectTransform(new Vector2(0.8f, 0.0f), buttonLayout.RectTransform), TextManager.Get("codemodwarning.accept"))
             {
                 TextBlock = { AutoScaleHorizontal = true },
                 OnClicked = (btn, userdata) =>
@@ -113,7 +109,7 @@ namespace Barotrauma
                 }
             };
 
-            new GUIButton(new RectTransform(new Vector2(0.8f, 0.0f), buttonLayout.RectTransform), "Cancel")
+            new GUIButton(new RectTransform(new Vector2(0.8f, 0.0f), buttonLayout.RectTransform), TextManager.Get("cancel"))
             {
                 OnClicked = (btn, userdata) =>
                 {
@@ -123,6 +119,109 @@ namespace Barotrauma
                     return true;
                 }
             };
+
+            GUIImage warningIcon = new GUIImage(new RectTransform(new Vector2(0.15f), messageBox.InnerFrame.RectTransform, scaleBasis: ScaleBasis.BothHeight, anchor: Anchor.TopRight, pivot: Pivot.Center), style: "CommandShortcutNode")
+            {
+                IgnoreLayoutGroups = true,
+                Color = GUIStyle.Red
+            };
+
+            float blinkTimer = 0f;
+            new GUICustomComponent(new RectTransform(Vector2.Zero, messageBox.InnerFrame.RectTransform), onUpdate: (deltaTime, component) =>
+            {
+                blinkTimer += deltaTime;
+                if (blinkTimer > 1.0f) { blinkTimer = 0.0f; }
+                warningIcon.Color = blinkTimer < 0.75f ? GUIStyle.Red : Color.Transparent;
+            })
+            {
+                IgnoreLayoutGroups = true
+            };
+
+            void CreatePackageEntry(ContentPackage package)
+            {
+                GUIFrame packageFrame = new GUIFrame(new RectTransform(new Vector2(1.0f, 0.25f), packageListBox.Content.RectTransform), style: "ListBoxElement");
+
+                GUILayoutGroup packageLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 1f), packageFrame.RectTransform, Anchor.Center), isHorizontal: true, childAnchor: Anchor.CenterLeft)
+                {
+                    RelativeSpacing = 0.01f,
+                    Stretch = true
+                };
+
+                GUIButton warningButton = null;
+                string warningTooltip = null;
+                if (!IsApproved(package))
+                {
+                    warningTooltip = approvedHashes.ContainsKey(package.Name)
+                        ? "‖color:gui.red‖This mod's files have changed since you last approved it!‖end‖"
+                        : "‖color:gui.red‖You haven't approved this mod before!‖end‖";
+                    warningButton = new GUIButton(new RectTransform(Vector2.One, packageLayout.RectTransform, scaleBasis: ScaleBasis.BothHeight), string.Empty, style: "CodeModModifiedWarningIcon")
+                    {
+                        Enabled = false,
+                        ToolTip = RichString.Rich(warningTooltip)
+                    };
+                }
+
+                new GUITextBlock(new RectTransform(new Vector2(0.5f, 1f), packageLayout.RectTransform), package.Name)
+                {
+                    ToolTip = package.Dir
+                };
+
+                var subscriberCount = new GUITextBlock(new RectTransform(new Vector2(0.2f, 1f), packageLayout.RectTransform), string.Empty)
+                {
+                    OverflowClip = true,
+                    TextColor = GUIStyle.Blue,
+                    TextAlignment = Alignment.CenterLeft
+                };
+
+                var workshopButton = new GUIButton(new RectTransform(new Vector2(0.0f, 1.0f), packageLayout.RectTransform), style: "GUIButtonSmall", text: TextManager.Get("steamworkshopbutton"))
+                {
+                    Enabled = false
+                };
+                workshopButton.RectTransform.MinSize = new Point((int)workshopButton.TextBlock.TextSize.X + GUI.IntScale(10), 0);
+
+                var openFolderButton = new GUIButton(new RectTransform(new Vector2(0.0f, 1.0f), packageLayout.RectTransform), style: "GUIButtonSmall", text: TextManager.Get("codemodwarning.openfolder"))
+                {
+                    ToolTip = TextManager.Get("codemodwarning.openfoldertooltip"),
+                    OnClicked = (btn, userdata) =>
+                    {
+                        if (string.IsNullOrEmpty(package.Dir)) { return false; }
+                        ToolBox.OpenFileWithShell(package.Dir);
+                        return true;
+                    }
+                };
+                openFolderButton.RectTransform.MinSize = new Point((int)openFolderButton.TextBlock.TextSize.X + GUI.IntScale(10), 0);
+
+                package.TryFetchUgcItem(() =>
+                {
+                    if (!package.UgcItem.TryUnwrap(out Steamworks.Ugc.Item item)) { return; }
+
+                    workshopButton.Enabled = true;
+                    workshopButton.OnClicked = (btn, userdata) =>
+                    {
+                        SteamManager.OverlayCustomUrl(SteamWorkshopId.ToWorkshopURL(item.Id.ToString()));
+                        return true;
+                    };
+
+                    subscriberCount.Text = ToolBox.FormatCompactNumber((long)item.NumSubscriptions);
+                    subscriberCount.ToolTip = TextManager.GetWithVariable("WorkshopSubscriberCount.ToolTip", "[subscribercount]", item.NumSubscriptions.ToString());
+                    var subscriberIcon = new GUIImage(new RectTransform(new Vector2(0.2f, 1f), subscriberCount.RectTransform, Anchor.CenterLeft), "GUIStarIconBright")
+                    {
+                        CanBeFocused = false
+                    };
+                    subscriberCount.TextOffset = new Vector2(subscriberIcon.Rect.Width, GUI.IntScale(2f));
+
+                    if (warningButton != null)
+                    {
+                        warningButton.Enabled = true;
+                        warningButton.ToolTip = RichString.Rich($"{warningTooltip}\n\n{TextManager.Get("codemodwarning.workshopchangelog")}");
+                        warningButton.OnClicked = (btn, userdata) =>
+                        {
+                            SteamManager.OverlayCustomUrl(item.ChangelogUrl);
+                            return true;
+                        };
+                    }
+                });
+            }
         }
 
 
@@ -137,9 +236,9 @@ namespace Barotrauma
             return result.Value;
         }
 
-        private HashSet<string> LoadApprovedCsHashes()
+        private Dictionary<string, string> LoadApprovedCsHashes()
         {
-            var result = new HashSet<string>();
+            var result = new Dictionary<string, string>();
             var storage = _servicesProvider.GetService<IStorageService>();
             if (storage?.TryLoadXml(ApprovedCsModsFilePath) is not { IsSuccess: true } doc || doc.Value.Root is not { } root)
             {
@@ -148,10 +247,11 @@ namespace Barotrauma
 
             foreach (var element in root.Elements("Package"))
             {
+                string name = element.GetAttributeString("name", null);
                 string hash = element.GetAttributeString("hash", null);
-                if (!string.IsNullOrEmpty(hash))
+                if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(hash))
                 {
-                    result.Add(hash);
+                    result[name] = hash;
                 }
             }
             return result;
