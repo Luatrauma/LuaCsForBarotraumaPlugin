@@ -157,6 +157,11 @@ internal class HarmonyEventPatchesService : ISystem
     {
         if (_selectingLobbyAfterCsPrompt) { return true; }
 
+        if (LuaCsSetup.Instance.CurrentRunState < RunState.LoadedNoExec)
+        {
+            LuaCsSetup.Instance.SetRunState(RunState.LoadedNoExec);
+        }
+
         LuaCsSetup.Instance.PromptCSharpMods(selection =>
         {
             if (GameMain.Client is null || Screen.Selected != __instance) { return; }
