@@ -73,6 +73,7 @@ public record ConfigInfo : IConfigInfo
     public NetSync NetSync { get; init; }
     
 #if CLIENT // IConfigDisplayInfo
+    public int InsertIndex {get; init; }
     public string DisplayName { get; init; }
     public string Description { get; init; }
     public string DisplayCategory { get; init; }

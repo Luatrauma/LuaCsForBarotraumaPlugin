@@ -6,6 +6,7 @@ public partial interface IConfigInfo : IConfigDisplayInfo { }
 
 public interface IConfigDisplayInfo
 {
+    int InsertIndex { get; }
     /// <summary>
     /// Localization Token for display name.
     /// </summary>

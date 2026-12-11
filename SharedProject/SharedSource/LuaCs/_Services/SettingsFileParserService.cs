@@ -77,7 +77,11 @@ public sealed class SettingsFileParserService :
             }
 
             var packageIdent = XmlConvert.EncodeLocalName(res.path.ContentPackage!.Name);
-            
+#if CLIENT
+            int insertIndex = 0;
+#endif
+
+
             foreach (var element in settingElements)
             {
                 var name = element.GetAttributeString("Name", string.Empty);
@@ -98,6 +102,7 @@ public sealed class SettingsFileParserService :
                         RunState.LoadedNoExec,
                     NetSync = element.GetAttributeEnum("NetSync", NetSync.None),
 #if CLIENT
+                    InsertIndex = insertIndex++,
                     DisplayName = $"{packageIdent}.{name}.DisplayName",
                     Description = $"{packageIdent}.{name}.Description",
                     DisplayCategory = $"{packageIdent}.{name}.DisplayCategory",

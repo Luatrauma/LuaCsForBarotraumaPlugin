@@ -22,7 +22,7 @@ internal sealed class LuaCsPackageSettings : ISetting
         _configService = configService;
         _configs = configs
             .OrderBy(s => GetCategory(s))
-            .ThenBy(s => GetName(s))
+            .ThenBy(i => GetInsertIndex(i))
             .ToImmutableArray();
     }
 
@@ -122,6 +122,8 @@ internal sealed class LuaCsPackageSettings : ISetting
     private static string GetName(ISettingBase config) => Localize(config.GetDisplayInfo().DisplayName, config.InternalName);
 
     private static string GetCategory(ISettingBase config) => Localize(config.GetDisplayInfo().DisplayCategory, "General");
+
+    private static int GetInsertIndex(ISettingBase config) => config.GetDisplayInfo().InsertIndex;
 
     private static string Localize(string token, string fallback)
     {
