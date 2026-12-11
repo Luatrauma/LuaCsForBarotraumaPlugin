@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Xml;
 using System.Xml.Linq;
 using Barotrauma.LuaCs.Data;
 using Barotrauma.Networking;
@@ -21,8 +22,7 @@ internal sealed class LuaCsPackageSettings : ISetting
         Identifier = package.Name.ToIdentifier();
         _configService = configService;
         _configs = configs
-            .OrderBy(s => GetCategory(s))
-            .ThenBy(i => GetInsertIndex(i))
+            .OrderBy(i => GetInsertIndex(i))
             .ToImmutableArray();
     }
 
@@ -121,7 +121,16 @@ internal sealed class LuaCsPackageSettings : ISetting
 
     private static string GetName(ISettingBase config) => Localize(config.GetDisplayInfo().DisplayName, config.InternalName);
 
-    private static string GetCategory(ISettingBase config) => Localize(config.GetDisplayInfo().DisplayCategory, "General");
+    private static string GetCategory(ISettingBase config)
+    {
+        if (!config.GetDisplayInfo().Category.IsNullOrWhiteSpace())
+        {
+            var packageIdent = XmlConvert.EncodeLocalName(config.OwnerPackage.Name);
+            return Localize($"{packageIdent}.Category.{config.GetDisplayInfo().Category}.DisplayName", config.GetDisplayInfo().Category);
+        }
+
+        return Localize(config.GetDisplayInfo().DisplayCategory, "General");
+    }
 
     private static int GetInsertIndex(ISettingBase config) => config.GetDisplayInfo().InsertIndex;
 

@@ -76,6 +76,7 @@ public record ConfigInfo : IConfigInfo
     public int InsertIndex {get; init; }
     public string DisplayName { get; init; }
     public string Description { get; init; }
+    public string Category { get; init; }
     public string DisplayCategory { get; init; }
     public bool ShowInMenus { get; init; }
     public string Tooltip { get; init; }

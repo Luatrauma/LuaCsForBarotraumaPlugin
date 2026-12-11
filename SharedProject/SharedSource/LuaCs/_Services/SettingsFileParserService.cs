@@ -70,7 +70,7 @@ public sealed class SettingsFileParserService :
             }
             
             var settingElements = res.docLoadResult.Value.GetChildElement("Configuration")
-                .GetChildElements("Settings").SelectMany(e => e.GetChildElements("Setting")).ToImmutableArray();
+                .GetChildElements("Settings").SelectMany(e => e.GetChildElements("Setting").Concat(e.GetChildElements("Category").SelectMany(e => e.GetChildElements("Setting")))).ToImmutableArray();
             if (settingElements.IsDefaultOrEmpty)
             {
                 continue;
@@ -85,6 +85,9 @@ public sealed class SettingsFileParserService :
             foreach (var element in settingElements)
             {
                 var name = element.GetAttributeString("Name", string.Empty);
+
+                string category = element.Parent.Name.ToString() == "Category" ? element.Parent.GetAttributeString("Name", string.Empty) : string.Empty;
+
                 if (name.IsNullOrWhiteSpace())
                 {
                     return ReturnFail(
@@ -105,6 +108,7 @@ public sealed class SettingsFileParserService :
                     InsertIndex = insertIndex++,
                     DisplayName = $"{packageIdent}.{name}.DisplayName",
                     Description = $"{packageIdent}.{name}.Description",
+                    Category = category,
                     DisplayCategory = $"{packageIdent}.{name}.DisplayCategory",
                     ShowInMenus = element.GetAttributeBool("ShowInMenus", true),
                     Tooltip = $"{packageIdent}.{name}.Tooltip",

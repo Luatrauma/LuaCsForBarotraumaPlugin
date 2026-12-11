@@ -6,6 +6,9 @@ public partial interface IConfigInfo : IConfigDisplayInfo { }
 
 public interface IConfigDisplayInfo
 {
+    /// <summary>
+    /// Order setting was read from config file.
+    /// </summary>
     int InsertIndex { get; }
     /// <summary>
     /// Localization Token for display name.
@@ -15,6 +18,10 @@ public interface IConfigDisplayInfo
     /// Localization Token for description.
     /// </summary>
     string Description { get; }
+    /// <summary>
+    /// The menu category to display under. Used for filtering. Newer Style.
+    /// </summary>
+    string Category { get; }
     /// <summary>
     /// The menu category to display under. Used for filtering.
     /// </summary>
