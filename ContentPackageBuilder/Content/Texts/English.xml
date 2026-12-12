@@ -9,7 +9,7 @@
   <LuaCsForBarotrauma.SettingsMenu.ResetPrompt.No>No</LuaCsForBarotrauma.SettingsMenu.ResetPrompt.No>
   <!-- Setting Categories -->
   <LuaCsForBarotrauma.Category.Dangerous.DisplayName>Dangerous</LuaCsForBarotrauma.Category.Dangerous.DisplayName>
-  <LuaCsForBarotrauma.Category.Dangerous.DisplayName>General</LuaCsForBarotrauma.Category.Dangerous.DisplayName>
+  <LuaCsForBarotrauma.Category.General.DisplayName>General</LuaCsForBarotrauma.Category.General.DisplayName>
   <!-- Settings -->
   <!-- Is Cs Enabled-->
   <LuaCsForBarotrauma.CsRunPolicy.DisplayName>Are C# Mods Allowed</LuaCsForBarotrauma.CsRunPolicy.DisplayName>
