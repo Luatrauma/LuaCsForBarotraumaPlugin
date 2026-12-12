@@ -71,10 +71,14 @@ public record ConfigInfo : IConfigInfo
     public XElement Element { get; init; }
     public RunState EditableStates { get; init; }
     public NetSync NetSync { get; init; }
-    
+
 #if CLIENT // IConfigDisplayInfo
+    public int InsertIndex {get; init; }
+    public int ParentConfigLoadIndexMajor {get; init; }
+    public int ParentConfigLoadIndexMinor {get; init; }
     public string DisplayName { get; init; }
     public string Description { get; init; }
+    public string Category { get; init; }
     public string DisplayCategory { get; init; }
     public bool ShowInMenus { get; init; }
     public string Tooltip { get; init; }
