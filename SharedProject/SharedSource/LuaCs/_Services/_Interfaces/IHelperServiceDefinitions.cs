@@ -21,5 +21,5 @@ public interface IParserServiceAsync<in TSrc, TOut> : IService
 
 public interface IParserServiceOneToManyAsync<in TSrc, TOut> : IService
 {
-    Task<Result<ImmutableArray<TOut>>> TryParseResourcesAsync(TSrc src);
+    Task<Result<ImmutableArray<TOut>>> TryParseResourcesAsync(TSrc src, int loadOrder);
 }

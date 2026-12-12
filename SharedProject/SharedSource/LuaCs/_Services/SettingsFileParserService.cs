@@ -48,7 +48,7 @@ public sealed class SettingsFileParserService :
     }
     
     async Task<Result<ImmutableArray<IConfigInfo>>> IParserServiceOneToManyAsync<IConfigResourceInfo, IConfigInfo>
-        .TryParseResourcesAsync(IConfigResourceInfo src)
+        .TryParseResourcesAsync(IConfigResourceInfo src, int loadOrder)
     {
         Guard.IsNotNull(src, nameof(src));
         Guard.IsNotNull(src.OwnerPackage, nameof(src.OwnerPackage));
@@ -61,14 +61,18 @@ public sealed class SettingsFileParserService :
         }
         
         var parsedInfo = ImmutableArray.CreateBuilder<IConfigInfo>();
-        
+
+#if CLIENT
+        int loadOrderMinor = 0;
+#endif
+
         foreach ((ContentPath path, Result<XDocument> docLoadResult) res in await _storageService.LoadPackageXmlFilesAsync(src.FilePaths))
         {
             if (res.docLoadResult.IsFailed)
             {
                 return ReturnFail($"Failed to load document for {src.OwnerPackage.Name}").WithErrors(res.docLoadResult.Errors);
             }
-            
+
             var settingElements = res.docLoadResult.Value.GetChildElement("Configuration")
                 .GetChildElements("Settings").SelectMany(e => e.GetChildElements("Setting").Concat(e.GetChildElements("Category").SelectMany(e => e.GetChildElements("Setting")))).ToImmutableArray();
             if (settingElements.IsDefaultOrEmpty)
@@ -77,10 +81,10 @@ public sealed class SettingsFileParserService :
             }
 
             var packageIdent = XmlConvert.EncodeLocalName(res.path.ContentPackage!.Name);
+
 #if CLIENT
             int insertIndex = 0;
 #endif
-
 
             foreach (var element in settingElements)
             {
@@ -106,6 +110,8 @@ public sealed class SettingsFileParserService :
                     NetSync = element.GetAttributeEnum("NetSync", NetSync.None),
 #if CLIENT
                     InsertIndex = insertIndex++,
+                    ParentConfigLoadIndexMajor = loadOrder,
+                    ParentConfigLoadIndexMinor = loadOrderMinor,
                     DisplayName = $"{packageIdent}.{name}.DisplayName",
                     Description = $"{packageIdent}.{name}.Description",
                     Category = category,
@@ -122,8 +128,12 @@ public sealed class SettingsFileParserService :
                 }
                 parsedInfo.Add(newSetting);
             }
+#if CLIENT
+            loadOrderMinor++;
+#endif
+
         }
-        
+
         return FluentResults.Result.Ok(parsedInfo.ToImmutable());
         
         // Helpers
@@ -151,7 +161,7 @@ public sealed class SettingsFileParserService :
     
     async Task<Result<ImmutableArray<IConfigProfileInfo>>>
         IParserServiceOneToManyAsync<IConfigResourceInfo, IConfigProfileInfo>
-        .TryParseResourcesAsync(IConfigResourceInfo src)
+        .TryParseResourcesAsync(IConfigResourceInfo src, int loadOrder)
     {
         Guard.IsNotNull(src, nameof(src));
         Guard.IsNotNull(src.OwnerPackage, nameof(src.OwnerPackage));

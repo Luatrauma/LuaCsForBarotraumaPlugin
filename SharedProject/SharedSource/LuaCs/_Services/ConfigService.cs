@@ -346,12 +346,14 @@ public sealed partial class ConfigService : IConfigService
 
         var taskBuilder = ImmutableArray.CreateBuilder<Task<ImmutableArray<IConfigInfo>>>();
         var toProcessErrors = new ConcurrentStack<IError>();
-        
+
+        int loadOrder = 0;
+
         foreach (var resource in SelectCompatible(configResources))
         {
             taskBuilder.Add(await Task.Factory.StartNew<Task<ImmutableArray<IConfigInfo>>>(async Task<ImmutableArray<IConfigInfo>> () =>
             {
-                var r = await _configInfoParserService.TryParseResourcesAsync(resource);
+                var r = await _configInfoParserService.TryParseResourcesAsync(resource, loadOrder);
                 if (r.IsFailed)
                 {
                     toProcessErrors.PushRange(r.Errors.ToArray());
@@ -359,6 +361,7 @@ public sealed partial class ConfigService : IConfigService
                 }
                 return r.Value;
             }));
+            loadOrder++;
         }
 
         var taskResults = await Task.WhenAll(taskBuilder.ToImmutable());
@@ -436,10 +439,12 @@ public sealed partial class ConfigService : IConfigService
         }
 
         var result = new FluentResults.Result();
+
+        int loadOrder = 0;
         
         foreach (var resource in SelectCompatible(configProfileResources))
         {
-            var r = await _configProfileInfoParserService.TryParseResourcesAsync(resource);
+            var r = await _configProfileInfoParserService.TryParseResourcesAsync(resource, loadOrder++);
             if (r.IsFailed)
             {
                 result.WithErrors(r.Errors);

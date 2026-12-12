@@ -22,7 +22,9 @@ internal sealed class LuaCsPackageSettings : ISetting
         Identifier = package.Name.ToIdentifier();
         _configService = configService;
         _configs = configs
-            .OrderBy(i => GetInsertIndex(i))
+            .OrderBy(i => GetParentConfigLoadIndexMajor(i))
+            .ThenBy(i => GetParentConfigLoadIndexMinor(i))
+            .ThenBy(i => GetInsertIndex(i))
             .ToImmutableArray();
     }
 
@@ -133,6 +135,9 @@ internal sealed class LuaCsPackageSettings : ISetting
     }
 
     private static int GetInsertIndex(ISettingBase config) => config.GetDisplayInfo().InsertIndex;
+
+    private static int GetParentConfigLoadIndexMajor(ISettingBase config) => config.GetDisplayInfo().ParentConfigLoadIndexMajor;
+    private static int GetParentConfigLoadIndexMinor(ISettingBase config) => config.GetDisplayInfo().ParentConfigLoadIndexMinor;
 
     private static string Localize(string token, string fallback)
     {

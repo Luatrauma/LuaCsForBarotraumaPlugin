@@ -11,6 +11,14 @@ public interface IConfigDisplayInfo
     /// </summary>
     int InsertIndex { get; }
     /// <summary>
+    /// Order resource xml tag was loaded.
+    /// </summary>
+    int ParentConfigLoadIndexMajor { get; }
+    /// <summary>
+    /// Order resource file path was loaded.
+    /// </summary>
+    int ParentConfigLoadIndexMinor { get; }
+    /// <summary>
     /// Localization Token for display name.
     /// </summary>
     string DisplayName { get; }
