@@ -560,7 +560,8 @@ internal class HarmonyEventPatchesService : ISystem
         typeof(bool),
         typeof(bool),
         typeof(RagdollParams),
-        typeof(bool) 
+        typeof(bool),
+        typeof(bool)
     }), HarmonyPostfix]
     public static void Character_Create_Post(Character __result)
     {
