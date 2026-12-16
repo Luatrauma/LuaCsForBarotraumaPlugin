@@ -43,7 +43,7 @@ namespace Barotrauma
             }
         }
         
-        private List<TimedAction> timedActions = new List<TimedAction>();
+        private readonly List<TimedAction> timedActions = new List<TimedAction>();
 
         private readonly IEventService _eventService;
         private readonly ILoggerService _loggerService;
@@ -77,7 +77,10 @@ namespace Barotrauma
 
         public void Clear()
         {
-            timedActions = new List<TimedAction>();
+            lock (timedActions)
+            {
+                timedActions.Clear();
+            }
         }
 
         public void Wait(LuaCsAction action, int millisecondDelay)
@@ -94,29 +97,28 @@ namespace Barotrauma
 
         public void OnUpdate(double fixedDeltaTime)
         {
+            List<TimedAction>? dueActions = null;
             lock (timedActions)
             {
-                TimedAction[] timedCopy = timedActions.ToArray();
-                for (int i = 0; i < timedCopy.Length; i++)
+                while (timedActions.Count > 0 && Time >= timedActions[0].ExecutionTime)
                 {
-                    TimedAction timedAction = timedCopy[i];
-                    if (Time >= timedAction.ExecutionTime)
-                    {
-                        try
-                        {
-                            timedAction.Action();
-                        }
-                        catch (Exception e)
-                        {
-                            _loggerService.HandleException(e);
-                        }
+                    dueActions ??= new List<TimedAction>();
+                    dueActions.Add(timedActions[0]);
+                    timedActions.RemoveAt(0);
+                }
+            }
 
-                        timedActions.Remove(timedAction);
-                    }
-                    else
-                    {
-                        break;
-                    }
+            if (dueActions == null) { return; }
+
+            foreach (TimedAction timedAction in dueActions)
+            {
+                try
+                {
+                    timedAction.Action();
+                }
+                catch (Exception e)
+                {
+                    _loggerService.HandleException(e);
                 }
             }
         }
