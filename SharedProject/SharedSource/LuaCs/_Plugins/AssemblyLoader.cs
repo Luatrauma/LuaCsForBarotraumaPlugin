@@ -623,9 +623,8 @@ public sealed class AssemblyLoader : AssemblyLoadContext, IAssemblyLoaderService
         base.Unloading -= OnUnload;
         this._dependencyResolvers.Clear();
         this._loadedAssemblyData.Clear();
-        
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
-        GC.WaitForFullGCComplete(10);
+        // No garbage collection here: the caller still holds this loader, so it could not free it, and it stops the game for about
+        // 0.2 s per loader. PluginManagementService collects once, after the last loader of an unload is disposed.
     }
 
     protected override Assembly Load(AssemblyName assemblyName)
