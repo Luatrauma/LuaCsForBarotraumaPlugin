@@ -306,6 +306,18 @@ namespace Barotrauma
             });
         }
 
+        /// <summary>
+        /// The enabled packages (the core package, then the regular ones) that the loaded packages were last built from. Empty while
+        /// nothing is loaded.
+        /// </summary>
+        private ImmutableArray<ContentPackage> _loadedFromPackages;
+
+        private ImmutableArray<ContentPackage> GetEnabledPackagesListWithCore()
+            => GetLuaCsEnabledPackagesList(new ContentPackage[] { ContentPackageManager.EnabledPackages.Core }
+                .Concat(ContentPackageManager.EnabledPackages.Regular)
+                .Where(p => p is not null)
+                .ToImmutableArray());
+
         private void ProcessEnabledPackageChanges(ImmutableArray<ContentPackage> packages)
         {
             if (CurrentRunState < RunState.LoadedNoExec)
@@ -313,14 +325,24 @@ namespace Barotrauma
                 return;
             }
             
+            var luaCsPackages = GetLuaCsEnabledPackagesList(packages);
+
+            // The game reports every SetCore and SetRegular call, also the ones that change nothing (EnabledPackages.Restore when the player
+            // leaves a server that used the same mods). Stopping and starting every mod again for the same list takes seconds.
+            if (!_loadedFromPackages.IsDefault && _loadedFromPackages.SequenceEqual(luaCsPackages))
+            {
+                return;
+            }
+
             var state = CurrentRunState;
             if (CurrentRunState > RunState.LoadedNoExec)
             {
                 SetRunState(RunState.LoadedNoExec);
             }
             
-            this.Logger.LogResults(PackageManagementService.SyncLoadedPackagesList(GetLuaCsEnabledPackagesList(packages)));
+            this.Logger.LogResults(PackageManagementService.SyncLoadedPackagesList(luaCsPackages));
             ConfigService.LoadSavedConfigsValues();
+            _loadedFromPackages = luaCsPackages;
             SetRunState(state); // restore
         }
 
@@ -368,6 +390,7 @@ namespace Barotrauma
             void RunStateUnloaded_OnEnter(State<RunState> currentState)
             {
                 Logger.LogMessage("LuaCs unloaded state entered");
+                _loadedFromPackages = default;
                 Logger.LogResults(PackageManagementService.StopRunningPackages());
                 DisposeLuaCsConfig();
                 Logger.LogResults(PackageManagementService.UnloadAllPackages());
@@ -399,6 +422,7 @@ namespace Barotrauma
                         registrationProvider.RegisterTypeProviders(ConfigService, null);
                     }
                     Logger.LogResults(PackageManagementService.LoadPackagesInfo(GetEnabledPackagesList()));
+                    _loadedFromPackages = GetEnabledPackagesListWithCore();
                     Logger.LogResults(ConfigService.LoadSavedConfigsValues());
                     LoadLuaCsConfig();
                     OnConfigsLoaded();
@@ -416,6 +440,7 @@ namespace Barotrauma
                         registrationProvider.RegisterTypeProviders(ConfigService, null);
                     }
                     Logger.LogResults(PackageManagementService.LoadPackagesInfo(GetEnabledPackagesList()));
+                    _loadedFromPackages = GetEnabledPackagesListWithCore();
                     Logger.LogResults(ConfigService.LoadSavedConfigsValues());
                     LoadLuaCsConfig();
                 }
