@@ -1048,6 +1048,9 @@ public class PluginManagementService : IAssemblyManagementService
                     GC.WaitForFullGCComplete(GC_BACKGND_GENERATION_WAIT_MILLIS);
                     GC.Collect(currGen);    // generation cleanup
                 }
+                // The loaders and their assemblies have been alive for a while, so they are in the oldest generation: only a full collection
+                // frees them. A background one, so the game is not stopped for it.
+                GC.Collect(maxGen, GCCollectionMode.Forced, false, false);
                 Thread.Sleep(GC_BACKGND_INTERVAL_MILLIS);
             }
             completionSuccess.SetResult(true);
@@ -1099,6 +1102,13 @@ public class PluginManagementService : IAssemblyManagementService
 
         if (logResults)
         {
+            // A context is released a moment after the collection that finds nothing holding it, so give it a few seconds
+            // before saying that a package did not unload.
+            for (int wait = 0; wait < 20 && _unloadingAssemblyLoaders.Any(); wait++)
+            {
+                if (wait % 5 == 4) { GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, false, false); }
+                await Task.Delay(200);
+            }
             SafeLogUnloadingPackages();
         }
     }
