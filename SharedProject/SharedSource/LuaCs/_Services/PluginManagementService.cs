@@ -913,6 +913,30 @@ public class PluginManagementService : IAssemblyManagementService
         _unloadingAssemblyLoaders.Add(loader, loader.OwnerPackage);
     }
     
+    /// <summary>
+    /// The game caches reflection data in static dictionaries keyed by Type (SerializableProperty, NetSerializableProperties) and never
+    /// removes an entry, so a mod that has such a type would stay loaded after its unload. The game purges those caches itself when it
+    /// unloads one of its own plugins; do the same when C# assemblies are unloading. The caches are filled again on use.
+    /// </summary>
+    private void PurgeGameCaches()
+    {
+        var unloading = _assemblyLoaders.Values.SelectMany(loader => loader.Assemblies).ToImmutableHashSet();
+        if (unloading.IsEmpty) { return; }
+
+        Barotrauma.Plugins.PluginLoader.PurgeCache();
+
+        // NetSerializableProperties.TypeBehaviors is not part of that purge: remove what the unloading assemblies put into it.
+        static bool IsFrom(Type type, ImmutableHashSet<Assembly> assemblies)
+            => assemblies.Contains(type.Assembly)
+               || (type.HasElementType && IsFrom(type.GetElementType()!, assemblies))
+               || type.GenericTypeArguments.Any(arg => IsFrom(arg, assemblies));
+
+        foreach (var type in NetSerializableProperties.TypeBehaviors.Keys.Where(type => IsFrom(type, unloading)).ToList())
+        {
+            NetSerializableProperties.TypeBehaviors.Remove(type);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoOptimization)]
     public FluentResults.Result UnloadManagedAssemblies()
     {
@@ -963,6 +987,7 @@ public class PluginManagementService : IAssemblyManagementService
         _pluginInjectorContainer = null;
         
         ReflectionUtilsPatches.ResetCache();
+        PurgeGameCaches();
         foreach (var loaderService in _assemblyLoaders)
         {
             try
