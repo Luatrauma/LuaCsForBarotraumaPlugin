@@ -1171,7 +1171,7 @@ public interface IEventAssemblyLoaded : IEvent<IEventAssemblyLoaded>
 /// </summary>
 public interface IEventAssemblyContextCreated : IEvent<IEventAssemblyContextCreated>
 {
-    void OnAssemblyCreated(IAssemblyLoaderService loaderService);
+    void OnAssemblyContextCreated(IAssemblyLoaderService loaderService);
 }
 
 /// <summary>

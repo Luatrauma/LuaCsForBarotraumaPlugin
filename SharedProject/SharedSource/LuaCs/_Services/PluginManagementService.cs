@@ -601,16 +601,21 @@ public class PluginManagementService : IAssemblyManagementService
                 return;
             }
             
-            var assemblyLoader = _assemblyLoaders.GetOrAdd(contentPackRes.Key, (cp) => _assemblyLoaderFactory.CreateInstance(
-                new IAssemblyLoaderService.LoaderInitData(
-                    InstanceId: Guid.NewGuid(),
-                    contentPackRes.Key.Name,
-                    IsReferenceMode: contentPackRes.Any(r => r.IsReferenceModeOnly),
-                    OwnerPackage: contentPackRes.Key,
-                    OnUnload: OnAssemblyLoaderUnloading,
-                    OnResolvingManaged: OnAssemblyLoaderResolvingManaged, 
-                    OnResolvingUnmanagedDll: OnAssemblyLoaderResolvingUnmanaged
-                )));
+            var assemblyLoader = _assemblyLoaders.GetOrAdd(contentPackRes.Key, (cp) =>
+            {
+                var ctx = _assemblyLoaderFactory.CreateInstance(
+                    new IAssemblyLoaderService.LoaderInitData(
+                        InstanceId: Guid.NewGuid(),
+                        contentPackRes.Key.Name,
+                        IsReferenceMode: contentPackRes.Any(r => r.IsReferenceModeOnly),
+                        OwnerPackage: contentPackRes.Key,
+                        OnUnload: OnAssemblyLoaderUnloading,
+                        OnResolvingManaged: OnAssemblyLoaderResolvingManaged,
+                        OnResolvingUnmanagedDll: OnAssemblyLoaderResolvingUnmanaged
+                    ));
+                _eventService.Value.PublishEvent<IEventAssemblyContextCreated>(sub => sub.OnAssemblyContextCreated(ctx));
+                return ctx;
+            });
 
             var dependencyPaths = binaries
                 .Select(bin => System.IO.Path.GetDirectoryName(bin.FullPath))
@@ -620,6 +625,10 @@ public class PluginManagementService : IAssemblyManagementService
             foreach (var binResource in binaries)
             {
                 var res = assemblyLoader.LoadAssemblyFromFile(binResource.FullPath, dependencyPaths);
+                if (res.IsSuccess)
+                {
+                    _eventService.Value.PublishEvent<IEventAssemblyLoaded>(sub => sub.OnAssemblyLoaded(res.Value));
+                }
                 result.WithReasons(res.Reasons);
                 _logger.LogResults(res.ToResult());
             }
@@ -641,16 +650,21 @@ public class PluginManagementService : IAssemblyManagementService
             var metadataReferences = GetMetadataReferences(false).ToImmutableArray();
             var metadataReferencesNonPublicized = GetMetadataReferences(true).ToImmutableArray();
             
-            var assemblyLoader = _assemblyLoaders.GetOrAdd(contentPackRes.Key, (cp) => _assemblyLoaderFactory.CreateInstance(
-                new IAssemblyLoaderService.LoaderInitData(
-                    InstanceId: Guid.NewGuid(),
-                    contentPackRes.Key.Name,
-                    IsReferenceMode: contentPackRes.Any(r => r.IsReferenceModeOnly),
-                    OwnerPackage: contentPackRes.Key,
-                    OnUnload: OnAssemblyLoaderUnloading,
-                    OnResolvingManaged: OnAssemblyLoaderResolvingManaged, 
-                    OnResolvingUnmanagedDll: OnAssemblyLoaderResolvingUnmanaged
-                )));
+            var assemblyLoader = _assemblyLoaders.GetOrAdd(contentPackRes.Key, (cp) =>
+            {   
+                var ctx = _assemblyLoaderFactory.CreateInstance(
+                    new IAssemblyLoaderService.LoaderInitData(
+                        InstanceId: Guid.NewGuid(),
+                        contentPackRes.Key.Name,
+                        IsReferenceMode: contentPackRes.Any(r => r.IsReferenceModeOnly),
+                        OwnerPackage: contentPackRes.Key,
+                        OnUnload: OnAssemblyLoaderUnloading,
+                        OnResolvingManaged: OnAssemblyLoaderResolvingManaged,
+                        OnResolvingUnmanagedDll: OnAssemblyLoaderResolvingUnmanaged
+                    ));
+                _eventService.Value.PublishEvent<IEventAssemblyContextCreated>(sub => sub.OnAssemblyContextCreated(ctx));
+                return ctx;
+            });
             
             // create syntax trees
 
@@ -733,6 +747,11 @@ public class PluginManagementService : IAssemblyManagementService
                         _logger.LogWarning($"Attempted compilation of {scripts.Key} for package {contentPackRes.Key.Name} succeeded. Original errors were: \n {reasonsStr}");
                         res = res2;
                     }
+                }
+
+                if (res.IsSuccess)
+                {
+                    _eventService.Value.PublishEvent<IEventAssemblyLoaded>(sub => sub.OnAssemblyLoaded(res.Value));
                 }
 
                 result.WithReasons(res.Reasons);
