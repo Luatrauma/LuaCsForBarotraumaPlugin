@@ -10,6 +10,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 using AssemblyLoader = Barotrauma.LuaCs.AssemblyLoader;
 
@@ -306,12 +307,37 @@ namespace Barotrauma
                 },0.25f);
             });
         }
+        
+        private ImmutableArray<ContentPackage> _currentEnabledPackages = ImmutableArray<ContentPackage>.Empty;
 
-        private void ProcessEnabledPackageChanges(ImmutableArray<ContentPackage> packages)
+        private void ProcessEnabledPackageChanges(ImmutableArray<ContentPackage> updatedPackagesList)
         {
             if (CurrentRunState < RunState.LoadedNoExec)
             {
                 return;
+            }
+            
+            var filteredUpdatedPackagesList = GetLuaCsEnabledPackagesList(updatedPackagesList);
+
+            // fast exit if no package list changes
+            if (filteredUpdatedPackagesList.Length == _currentEnabledPackages.Length)
+            {
+                if (!filteredUpdatedPackagesList.IsDefaultOrEmpty && !_currentEnabledPackages.IsDefaultOrEmpty)
+                {
+                    //fast check
+                    if (filteredUpdatedPackagesList.AsSpan().SequenceEqual(_currentEnabledPackages.AsSpan()))
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    //fallback
+                    if (filteredUpdatedPackagesList.SequenceEqual(_currentEnabledPackages))
+                    {
+                        return;
+                    }
+                }
             }
             
             var state = CurrentRunState;
@@ -320,7 +346,8 @@ namespace Barotrauma
                 SetRunState(RunState.LoadedNoExec);
             }
             
-            this.Logger.LogResults(PackageManagementService.SyncLoadedPackagesList(GetLuaCsEnabledPackagesList(packages)));
+            this.Logger.LogResults(PackageManagementService.SyncLoadedPackagesList(filteredUpdatedPackagesList));
+            _currentEnabledPackages = filteredUpdatedPackagesList;
             ConfigService.LoadSavedConfigsValues();
             SetRunState(state); // restore
         }
