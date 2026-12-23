@@ -7,7 +7,7 @@ using MoonSharp.Interpreter;
 
 namespace Barotrauma.LuaCs;
 
-public interface ILuaScriptManagementService : IReusableService
+public interface ILuaScriptManagementService : IReusableService, ILuaItemsService
 {
     /// <summary>
     /// The running <see cref="Script"/> instance, if available.

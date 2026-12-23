@@ -10,6 +10,7 @@ using Microsoft.Toolkit.Diagnostics;
 using MoonSharp.Interpreter;
 using MoonSharp.Interpreter.Interop;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -20,7 +21,7 @@ using System.Threading.Tasks;
 
 namespace Barotrauma.LuaCs;
 
-class LuaScriptManagementService : ILuaScriptManagementService, ILuaDataService, IEventAssemblyUnloading
+class LuaScriptManagementService : ILuaScriptManagementService, IEventAssemblyUnloading
 {
     public Script? InternalScript => _script;
 
@@ -29,6 +30,8 @@ class LuaScriptManagementService : ILuaScriptManagementService, ILuaDataService,
     [MemberNotNullWhen(true, nameof(_script))]
     public bool IsRunning => _isRunning;
     private List<ILuaScriptResourceInfo> _resourcesInfo = new List<ILuaScriptResourceInfo>();
+    
+    private readonly ConcurrentDictionary<string, Table> _luaComponentFunctionsTables = new();
 
     private readonly AsyncReaderWriterLock _operationsLock = new ();
 
@@ -157,6 +160,50 @@ class LuaScriptManagementService : ILuaScriptManagementService, ILuaDataService,
     }
 
     public bool IsDisposed { get; private set; }
+    
+    public void RegisterLuaComponentTable(string tableIdentifier, Table luaComponentFunctionsTable)
+    {
+        IService.CheckDisposed(this);
+        if (tableIdentifier.IsNullOrWhiteSpace())
+        {
+            throw new NullReferenceException(
+                $"{nameof(RegisterLuaComponentTable)}: The table identifier cannot be null or empty!");
+        }
+
+        if (luaComponentFunctionsTable is null)
+        {
+            throw new NullReferenceException(
+                $"{nameof(RegisterLuaComponentTable)}: ({tableIdentifier}) The lua component functions table cannot be null!");
+        }
+        
+        _luaComponentFunctionsTables[tableIdentifier] = luaComponentFunctionsTable;
+    }
+
+    public void UnregisterLuaComponentTable(string tableIdentifier)
+    {
+        if (tableIdentifier.IsNullOrWhiteSpace())
+        {
+            throw new NullReferenceException(
+                $"{nameof(RegisterLuaComponentTable)}: The table identifier cannot be null or empty!");
+        }
+
+        _luaComponentFunctionsTables.TryRemove(tableIdentifier, out _);
+    }
+
+    public bool TryGetLuaComponentTable(string tableIdentifier, out Table luaFunctionsTable)
+    {
+        if (tableIdentifier.IsNullOrWhiteSpace())
+        {
+            throw new NullReferenceException(
+                $"{nameof(TryGetLuaComponentTable)}: The table identifier cannot be null or empty!");
+        }
+        
+        if (!_luaComponentFunctionsTables.TryGetValue(tableIdentifier, out luaFunctionsTable!))
+        {
+            return false;
+        }
+        return luaFunctionsTable is not null;
+    }
 
     public void SetCachingPolicy(bool useCaching)
     {
@@ -357,6 +404,7 @@ class LuaScriptManagementService : ILuaScriptManagementService, ILuaDataService,
         UserData.RegisterType(typeof(INetworkingService));
         UserData.RegisterType(typeof(ILuaConfigService));
         UserData.RegisterType(typeof(ILoggerService));
+        UserData.RegisterType(typeof(ILuaItemsService));
 
         UserData.RegisterType(typeof(ISettingBase));
         UserData.RegisterType(typeof(IDataInfo));
@@ -441,7 +489,8 @@ class LuaScriptManagementService : ILuaScriptManagementService, ILuaDataService,
         _script.Globals["Networking"] = _networkingService;
         _script.Globals["trygetpackage"] = (string name, out ContentPackage package) =>
             _packageManagementService.Value.TryGetLoadedPackageByName(name, out package);
-        _script.Globals["Logger"] = _loggerService; 
+        _script.Globals["Logger"] = _loggerService;
+        _script.Globals["LuaItemsService"] = ((ILuaItemsService)this);
         //_script.Globals["Steam"] = Steam;
 
         if (enableSandbox)
