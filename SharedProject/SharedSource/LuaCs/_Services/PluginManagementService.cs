@@ -982,6 +982,13 @@ public class PluginManagementService : IAssemblyManagementService
         _pluginInjectorContainer = null;
         
         ReflectionUtilsPatches.ResetCache();
+        Barotrauma.Plugins.PluginLoader.PurgeCache();
+        _assemblyLoaders.Clear();
+        _vanillaPluginAssemblies = ImmutableArray<Assembly>.Empty;
+        _storageService.PurgeCache();
+        _pluginPackageLookup.Clear();
+        NetSerializableProperties.TypeBehaviors.Clear(); // gets auto-rebuilt JIT/lazily.
+        
         foreach (var loaderService in _assemblyLoaders)
         {
             try
@@ -993,11 +1000,6 @@ public class PluginManagementService : IAssemblyManagementService
                 results.WithError(new ExceptionalError(e));
             }
         }
-
-        _assemblyLoaders.Clear();
-        _vanillaPluginAssemblies = ImmutableArray<Assembly>.Empty;
-        _storageService.PurgeCache();
-        _pluginPackageLookup.Clear();
         
         // clear native libraries
         if (_loadedNativeLibraries.Any())
@@ -1030,6 +1032,7 @@ public class PluginManagementService : IAssemblyManagementService
     {
         if (!_unloadingAssemblyLoaders.Any())
         {
+            _logger.LogWarning($"All ContentPackages successfully unloaded.");
             return;
         }
             
@@ -1061,7 +1064,7 @@ public class PluginManagementService : IAssemblyManagementService
             for (int iter = 0; iter < GC_BACKGND_MAXITERATIONS; iter++)
             {
                 int maxGen = GC.MaxGeneration;
-                for (int currGen = 0; currGen < maxGen; currGen++)
+                for (int currGen = 0; currGen <= maxGen; currGen++)
                 {
                     GC.Collect(currGen, GCCollectionMode.Forced, false, false); // marking pass
                     GC.WaitForFullGCComplete(GC_BACKGND_GENERATION_WAIT_MILLIS);
